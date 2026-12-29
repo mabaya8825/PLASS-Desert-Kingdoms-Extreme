@@ -1,6 +1,6 @@
 {
   "id":"./","name":"PLASS Desert Kingdoms: Extreme","short_name":"PLASS Kingdoms",
-  "description":"Build a desert citadel and survive eight campaign chapters in an original real-time strategy game.",
+  "description":"Build a desert citadel and survive twelve campaign chapters in an original real-time strategy game.",
   "start_url":"./","scope":"./","display":"standalone","background_color":"#181b19","theme_color":"#335749",
   "icons":[
     {"src":"icon-192.png","sizes":"192x192","type":"image/png","purpose":"any"},
