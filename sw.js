@@ -1,0 +1,5 @@
+const CACHE='plass-desert-kingdoms-v1';
+const ASSETS=['./','./index.html','./game.js','./install.js','./manifest.json','./icon.svg','./icon-192.png','./icon-512.png'];
+self.addEventListener('install',event=>{event.waitUntil(caches.open(CACHE).then(c=>c.addAll(ASSETS)).then(()=>self.skipWaiting()))});
+self.addEventListener('activate',event=>{event.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith('plass-desert-kingdoms-')&&k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim()))});
+self.addEventListener('fetch',event=>{const req=event.request;if(req.method!=='GET'||new URL(req.url).origin!==self.location.origin||!req.url.startsWith(self.registration.scope))return;event.respondWith(fetch(req).then(response=>{if(response.ok){const clone=response.clone();caches.open(CACHE).then(c=>c.put(req,clone)).catch(()=>{})}return response}).catch(async()=>{const hit=await caches.match(req);if(hit)return hit;if(req.mode==='navigate')return (await caches.match('./index.html'))||Response.error();return Response.error()}))});
