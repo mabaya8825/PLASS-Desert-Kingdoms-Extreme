@@ -26,7 +26,7 @@ const B={
  workshop:{name:'Siege yard',hp:200,size:2,icon:'⚙',cost:{wood:70,stone:20},h:13}
 };
 const U={spear:{name:'Spearmen',icon:'⚑',hp:66,dmg:11,range:1.45,rate:.9,speed:1.65,cost:{gold:9,bread:1}},archer:{name:'Archers',icon:'➶',hp:42,dmg:10,range:5.8,rate:1.35,speed:1.55,cost:{gold:16,bows:1,bread:1}},sword:{name:'Swordsmen',icon:'⚔',hp:100,dmg:18,range:1.35,rate:1,speed:1.3,cost:{gold:22,weapons:1,bread:1}},knight:{name:'Cavalry',icon:'♞',hp:130,dmg:22,range:1.5,rate:.85,speed:2.65,cost:{gold:36,weapons:1,bread:2}},ram:{name:'Battering rams',icon:'▰',hp:190,dmg:52,range:1.8,rate:2.1,speed:.83,cost:{gold:45,wood:16,iron:3}},catapult:{name:'Catapults',icon:'◬',hp:95,dmg:38,range:8.1,rate:2.8,speed:.8,cost:{gold:55,wood:20,iron:4}}};
-const R=[['gold','◉'],['wood','🪵'],['stone','◆'],['iron','⬡'],['food','🍞'],['weapons','⚔'],['bows','🏹']];const FOODS=['bread','milk','meat','cheese'];const BUILD_LEVELS=10;
+const R=[['gold','◉'],['wood','🪵'],['stone','◆'],['iron','⬡'],['food','🍞'],['weapons','⚔'],['bows','🏹']];const FOODS=['bread','milk','meat','cheese'];const BUILD_LEVELS=12;const MAX_MOBILE=1100;
 const bases=[[22,17],[2,2]];
 const fronts=[{x:3,y:3,name:'Northern Pass',dir:'NW'},{x:44,y:3,name:'Sunrise Gate',dir:'NE'},{x:44,y:34,name:'Southern Dunes',dir:'SE'},{x:3,y:34,name:'Western Ridge',dir:'SW'}];
 const outposts=[{x:8,y:7},{x:38,y:7},{x:38,y:28},{x:8,y:28}];
@@ -41,6 +41,8 @@ const CHAPTERS=[
  {name:'Fortress of the Oasis',story:'Complete the castle ring and station archers on the ramparts.',time:32,goals:[['wall',24],['tower',4],['gate',4]],army:200},
  {name:'The Standing Army',story:'Expand farms, trade, barracks and the first two frontier outposts.',time:35,goals:[['house',14],['market',7],['barracks',3],['farm',6],['mill',4],['bakery',5],['dairy',4],['smith',5],['fletcher',5],['outpost',2]],army:250},
  {name:'Before the Storm',story:'Finish all four garrisoned frontier outposts and raise siege reserves.',time:40,goals:[['house',18],['market',9],['barracks',4],['workshop',2],['tower',10],['quarry',6],['mine',6],['outpost',4]],stock:[['food',1000],['stone',450]],army:320},
+ {name:'The Army of the Oasis',story:'Establish a large professional army with new barracks, homes and supply chains.',time:45,goals:[['house',24],['lumber',8],['market',12],['barracks',7],['farm',8],['mill',6],['bakery',7],['dairy',6],['smith',8],['fletcher',8],['workshop',3]],stock:[['food',1400]],army:550},
+ {name:'Mobilization of the Kingdom',story:'Complete a massive reserve army and stockpile provisions before the invasion.',time:55,goals:[['house',28],['lumber',10],['market',16],['barracks',10],['quarry',8],['mine',8],['smith',10],['fletcher',10],['tower',18]],stock:[['food',2000],['gold',2000],['stone',600]],army:850},
  {name:'The First Incursion',story:'Hold the northern approach against the first three waves.',fronts:1,force:24,growth:6,waveCount:3,interval:26,army:340},
  {name:'The Pincer',story:'Two enemy columns converge on the citadel.',fronts:2,force:22,growth:5,waveCount:3,interval:24,army:365},
  {name:'The Iron Vanguard',story:'Larger armies bring siege engines through two passes.',fronts:2,force:35,growth:5,waveCount:3,interval:22,army:390},
@@ -50,31 +52,33 @@ const CHAPTERS=[
  {name:'The Relentless Sands',story:'Successive armies march before the previous wave is defeated.',fronts:4,force:70,growth:5,waveCount:4,interval:23,army:510},
  {name:'The Great Encirclement',story:'Armored cavalry and siege engines tighten the encirclement.',fronts:4,force:88,growth:5,waveCount:4,interval:22,army:540},
  {name:'Night of a Thousand Banners',story:'Massive formations pressure every approach to the kingdom.',fronts:4,force:106,growth:5,waveCount:5,interval:21,army:570},
- {name:'The Last Stand',story:'Survive five enormous final waves and defeat the remaining invaders.',fronts:4,force:132,growth:6,waveCount:5,interval:20,army:620}
+ {name:'War of the Dunes',story:'Five enormous waves assault all four approaches.',fronts:4,force:132,growth:6,waveCount:5,interval:20,army:620},
+ {name:'The Endless Horde',story:'The confederacy brings its full siege army and relentless reinforcements.',fronts:4,force:165,growth:7,waveCount:5,interval:22,army:800},
+ {name:'The Last Stand',story:'Survive six enormous final waves and defeat every remaining invader.',fronts:4,force:202,growth:8,waveCount:6,interval:22,army:950}
 ];
 let chapter=0,chapterAt=0,waves=0,nextWave=0,campaignWon=false,completed=[],lastDefense=0;
 const ring=[];for(let dx=-3;dx<=5;dx++)for(let dy=-3;dy<=5;dy++){if(dx!==-3&&dx!==5&&dy!==-3&&dy!==5)continue;let type=(dx===-3||dx===5)&&(dy===-3||dy===5)?'tower':((dx===1&&(dy===-3||dy===5))||(dy===1&&(dx===-3||dx===5)))?'gate':'wall';ring.push({x:bases[0][0]+dx,y:bases[0][1]+dy,type})}
 function reserved(x,y,s=1){return ring.some(r=>r.x>=x&&r.x<x+s&&r.y>=y&&r.y<y+s)||outposts.some(r=>x<r.x+2&&x+s>r.x&&y<r.y+2&&y+s>r.y)}
 
-let factions, buildings, units, workers, shots, debris, logs, terrain, t, speed=1,auto=true,tab='build',placement=null,selection=[],selectedB=null,ended=false,uid=0, zoom=1,panX=0,panY=0,W=1,H=1,originX=0,originY=0,hover=null,drag=null,last=0,acc=0,nextEcon=0,nextAI=0,nextUI=0;
+let factions, buildings, builtPeak, tileBuildings, units, workers, shots, debris, logs, terrain, t, speed=1,auto=true,tab='build',placement=null,selection=[],selectedB=null,ended=false,uid=0, zoom=1,panX=0,panY=0,W=1,H=1,originX=0,originY=0,hover=null,drag=null,last=0,acc=0,nextEcon=0,nextAI=0,nextUI=0;
 let rngSeed=17;function random(){rngSeed=(rngSeed*1664525+1013904223)>>>0;return rngSeed/4294967296}
 function hash(x,y){return ((Math.sin(x*127.1+y*311.7)*43758.5453)%1+1)%1}
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y), clamp=(x,a,b)=>Math.max(a,Math.min(x,b));
 function say(s,toast=true){logs.unshift({time:t,msg:s});logs.length=Math.min(35,logs.length);if(toast){$('toast').innerHTML='<div>'+s+'</div>';clearTimeout(say.timer);say.timer=setTimeout(()=>$('toast').innerHTML='',3500)}}
 function count(f,type){return buildings.filter(b=>b.f===f&&b.type===type&&b.hp>0).length}
 function army(f){return units.filter(u=>u.f===f&&u.hp>0)}
-function cap(f){return 90+count(f,'house')*40}
+function cap(f){return Math.min(MAX_MOBILE,90+count(f,'house')*40)}
 function affordable(f,c,n=1){return Object.entries(c).every(([k,v])=>factions[f].r[k]>=v*n)}
 function pay(f,c,n=1){for(const [k,v] of Object.entries(c))factions[f].r[k]-=v*n}
 function cell(x,y){return terrain[Math.floor(y)]?.[Math.floor(x)]}
 function water(x,y){return cell(x,y)?.water}
 function occupied(x,y,s=1){for(let i=0;i<s;i++)for(let j=0;j<s;j++)if(x+i<0||x+i>=N||y+j<0||y+j>=M||water(x+i,y+j))return true;return buildings.some(b=>b.hp>0&&x<b.x+b.s&&x+s>b.x&&y<b.y+b.s&&y+s>b.y)}
-function addBuilding(f,type,x,y,free=false){const d=B[type],s=d.size;x=Math.floor(x);y=Math.floor(y);if((type!=='outpost'&&outposts.some(r=>x<r.x+2&&x+s>r.x&&y<r.y+2&&y+s>r.y))||occupied(x,y,s)||(!free&&!affordable(f,d.cost)))return false;if(!free)pay(f,d.cost);let b={id:++uid,f,type,x,y,s,hp:d.hp,max:d.hp,cool:0,garrison:0,garrisonCool:0};buildings.push(b);if(!['wall','tower','gate','keep','outpost'].includes(type)){for(let n=0;n<(type==='farm'?4:2);n++)workers.push({f,b,x:x+s+.2,y:y+s+.2,phase:random()*10,step:random()*10})}return b}
-function findPlace(f,type){let [x,y]=bases[f];for(let i=0;i<120;i++){let xx=Math.round(x+(random()-.5)*19),yy=Math.round(y+(random()-.5)*17);if(!occupied(xx,yy,B[type].size)&&!reserved(xx,yy,B[type].size)&&!(Math.abs(xx-x)<3&&Math.abs(yy-y)<3))return [xx,yy]}return null}
-function farmPlace(f){let [bx,by]=bases[f],best=null,score=-Infinity;for(let y=Math.max(1,by-10);y<Math.min(M-2,by+11);y++)for(let x=Math.max(1,bx-10);x<Math.min(N-2,bx+11);x++){if(occupied(x,y,2)||reserved(x,y,2))continue;let distance=Math.hypot(x+1-bx,y+1-by);if(distance<4||distance>12)continue;let oasis=0;for(let iy=-2;iy<=3;iy++)for(let ix=-2;ix<=3;ix++)if(cell(x+ix,y+iy)?.green)oasis++;let nearby=buildings.filter(b=>b.hp>0&&b.f===f&&b.type==='farm'&&Math.hypot(x-b.x,y-b.y)<5).length;let enemy=buildings.some(b=>b.hp>0&&b.f!==f&&b.type==='keep'&&Math.hypot(x-b.x,y-b.y)<10);let v=oasis*2+nearby*3-distance*.65+(hash(x,y)*.8)-(enemy?50:0);if(v>score){score=v;best=[x,y]}}return best}
+function addBuilding(f,type,x,y,free=false){const d=B[type],s=d.size;x=Math.floor(x);y=Math.floor(y);if((type!=='outpost'&&outposts.some(r=>x<r.x+2&&x+s>r.x&&y<r.y+2&&y+s>r.y))||occupied(x,y,s)||(!free&&!affordable(f,d.cost)))return false;if(!free)pay(f,d.cost);let b={id:++uid,f,type,x,y,s,hp:d.hp,max:d.hp,cool:0,garrison:0,garrisonCool:0};buildings.push(b);for(let ix=x;ix<x+s;ix++)for(let iy=y;iy<y+s;iy++)tileBuildings[iy*N+ix]=b;if(f===0)builtPeak[type]=Math.max(builtPeak[type]||0,count(f,type));if(!['wall','tower','gate','keep','outpost'].includes(type)){for(let n=0;n<(type==='farm'?4:2);n++)workers.push({f,b,x:x+s+.2,y:y+s+.2,phase:random()*10,step:random()*10})}return b}
+function findPlace(f,type){let [x,y]=bases[f],size=B[type].size;for(let i=0;i<220;i++){let span=i<100?19:30,xx=Math.round(x+(random()-.5)*span),yy=Math.round(y+(random()-.5)*Math.min(span,M-4));if(!occupied(xx,yy,size)&&!reserved(xx,yy,size)&&!(Math.abs(xx-x)<3&&Math.abs(yy-y)<3)&&(chapter<BUILD_LEVELS||!units.some(u=>u.f===1&&u.hp>0&&Math.hypot(u.x-xx-.5,u.y-yy-.5)<2.5)))return [xx,yy]}for(let yy=4;yy<M-4-size;yy++)for(let xx=4;xx<N-4-size;xx++)if(!occupied(xx,yy,size)&&!reserved(xx,yy,size)&&(chapter<BUILD_LEVELS||!units.some(u=>u.f===1&&u.hp>0&&Math.hypot(u.x-xx-.5,u.y-yy-.5)<2.5)))return [xx,yy];return null}
+function farmPlace(f){let [bx,by]=bases[f],best=null,score=-Infinity;for(let y=Math.max(1,by-14);y<Math.min(M-2,by+15);y++)for(let x=Math.max(1,bx-14);x<Math.min(N-2,bx+15);x++){if(occupied(x,y,2)||reserved(x,y,2))continue;let distance=Math.hypot(x+1-bx,y+1-by);if(distance<4||distance>16)continue;let oasis=0;for(let iy=-2;iy<=3;iy++)for(let ix=-2;ix<=3;ix++)if(cell(x+ix,y+iy)?.green)oasis++;let nearby=buildings.filter(b=>b.hp>0&&b.f===f&&b.type==='farm'&&Math.hypot(x-b.x,y-b.y)<5).length;let enemy=buildings.some(b=>b.hp>0&&b.f!==f&&b.type==='keep'&&Math.hypot(x-b.x,y-b.y)<10);let v=oasis*2+nearby*3-distance*.65+(hash(x,y)*.8)-(enemy?50:0);if(v>score){score=v;best=[x,y]}}return best}
 function constructAI(f,type,free=false){let p=type==='outpost'?outposts.filter(o=>!occupied(o.x,o.y,2)&&(chapter<BUILD_LEVELS||!units.some(u=>u.f===1&&u.hp>0&&Math.hypot(u.x-o.x-1,u.y-o.y-1)<5))).map(o=>[o.x,o.y])[0]:(type==='farm'||type==='dairy')?farmPlace(f):findPlace(f,type);return p&&addBuilding(f,type,...p,free)}
-function spawn(f,type,n=1,free=false){let d=U[type];if(!free&&(!affordable(f,d.cost,n)||army(f).length+n>cap(f)))return false;let b=buildings.find(b=>b.f===f&&b.hp>0&&b.type===(type==='ram'||type==='catapult'?'workshop':'barracks'))||buildings.find(b=>b.f===f&&b.type==='keep'&&b.hp>0);if(!b)return false;if(!free)pay(f,d.cost,n);for(let i=0;i<n;i++){let a=random()*Math.PI*2,rr=b.s/2+1+random()*2;let x=clamp(b.x+b.s/2+Math.cos(a)*rr,1,N-1),y=clamp(b.y+b.s/2+Math.sin(a)*rr,1,M-1);units.push({id:++uid,f,type,x,y,hp:d.hp,max:d.hp,cool:random(),target:null,order:null,seed:random()*6.28,ang:0,stuck:0})}return true}
-function init(){chapter=0;chapterAt=0;waves=0;nextWave=0;campaignWon=false;completed=[];lastDefense=0;rngSeed=17;t=0;speed=1;auto=true;ended=false;uid=0;buildings=[];units=[];workers=[];shots=[];debris=[];logs=[];selection=[];selectedB=null;placement=null;nextEcon=1;nextAI=2;nextUI=0;acc=0;zoom=1.9;panX=panY=0;terrain=[];for(let y=0;y<M;y++){let row=[];for(let x=0;x<N;x++){let oasis=Math.min(Math.hypot((x-12)*.9,(y-17)*1.2),Math.hypot((x-35)*1.1,(y-21)*1.3),Math.hypot(x-24,(y-29)*1.3),Math.hypot(x-23,(y-7)*1.3));row.push({water:oasis<2.6,green:oasis<5,noise:hash(x,y),rock:hash(x+80,y)>0.966,palm:oasis>2.6&&oasis<4.9&&hash(x,y+31)>.60})}terrain.push(row)}
+function spawn(f,type,n=1,free=false){let d=U[type];if(!free&&(!affordable(f,d.cost,n)||army(f).length+n>cap(f)))return false;let posts=buildings.filter(b=>b.f===f&&b.hp>0&&b.type===(type==='ram'||type==='catapult'?'workshop':'barracks'));let b=posts.length?posts[Math.floor(random()*posts.length)]:buildings.find(b=>b.f===f&&b.type==='keep'&&b.hp>0);if(!b)return false;if(!free)pay(f,d.cost,n);for(let i=0;i<n;i++){let a=random()*Math.PI*2,rr=b.s/2+1+random()*2;let x=clamp(b.x+b.s/2+Math.cos(a)*rr,1,N-1),y=clamp(b.y+b.s/2+Math.sin(a)*rr,1,M-1);units.push({id:++uid,f,type,x,y,hp:d.hp,max:d.hp,cool:random(),target:null,order:null,seed:random()*6.28,ang:0,stuck:0})}return true}
+function init(){chapter=0;chapterAt=0;waves=0;nextWave=0;campaignWon=false;completed=[];lastDefense=0;rngSeed=17;t=0;speed=1;auto=true;ended=false;uid=0;buildings=[];builtPeak={};tileBuildings=Array(N*M);units=[];workers=[];shots=[];debris=[];logs=[];selection=[];selectedB=null;placement=null;nextEcon=1;nextAI=2;nextUI=0;acc=0;zoom=1.9;panX=panY=0;terrain=[];for(let y=0;y<M;y++){let row=[];for(let x=0;x<N;x++){let oasis=Math.min(Math.hypot((x-12)*.9,(y-17)*1.2),Math.hypot((x-35)*1.1,(y-21)*1.3),Math.hypot(x-24,(y-29)*1.3),Math.hypot(x-23,(y-7)*1.3));row.push({water:oasis<2.6,green:oasis<5,noise:hash(x,y),rock:hash(x+80,y)>0.966,palm:oasis>2.6&&oasis<4.9&&hash(x,y+31)>.60})}terrain.push(row)}
 factions=names.map((name,i)=>({name,r:{gold:650,wood:280,stone:170,iron:70,wheat:20,flour:15,bread:250,milk:0,meat:0,cheese:0,rawmeat:0,weapons:30,bows:0},tax:2,ration:1,alive:true,kills:0,lastTrain:0,lastBuild:0,attackAt:0,foodMade:0,foodUsed:0,imports:0,exports:0,debt:0,marketAt:0,foodMin:250,production:{bread:0,milk:0,meat:0,cheese:0}}));
 let [x,y]=bases[0];addBuilding(0,'keep',x,y,true);addBuilding(0,'house',x-5,y+1,true);addBuilding(0,'lumber',x-5,y-1,true);constructAI(0,'farm',true);
 say('Level 1: A Home in the Sands. Build a thriving kingdom before the siege.');$('overlay').hidden=true;updateButtons();renderUI();}
@@ -87,10 +91,10 @@ function foodDemand(f){return Math.max(2,(army(f).length+(f===0?garrisonTotal():
 function foodCapacity(f){return Math.min(count(f,'farm')*8,count(f,'mill')*10,count(f,'bakery')*9)*2+count(f,'dairy')*7+Math.min(count(f,'hunt')*6,count(f,'butcher')*7)}
 function marketFood(f,qty,emergency=false,kind='bread'){let p=factions[f],r=p.r,price=Math.ceil(qty*.7);if(!emergency&&(!count(f,'market')||r.gold<price))return false;let paid=Math.min(r.gold,price);r.gold-=paid;p.debt+=price-paid;r[kind]+=qty;p.imports+=qty;if(f===0&&t-p.marketAt>5){say('Food caravan delivered '+qty+' '+kind+(paid<price?' on credit':'')+'.',false);p.marketAt=t}return true}
 function eco(){let f=0,p=factions[f];if(!p.alive)return;let r=p.r,c=k=>count(f,k);
-r.wood+=c('lumber')*5;r.stone+=c('quarry')*4;r.iron+=c('mine')*3;r.wheat+=c('farm')*8;let w=Math.min(r.wheat,c('mill')*10);r.wheat-=w;r.flour+=w;let fl=Math.min(r.flour,c('bakery')*9);r.flour-=fl;let bread=fl*2;r.bread+=bread;
+r.wood+=c('lumber')*7;r.stone+=c('quarry')*4;r.iron+=c('mine')*3;r.wheat+=c('farm')*8;let w=Math.min(r.wheat,c('mill')*10);r.wheat-=w;r.flour+=w;let fl=Math.min(r.flour,c('bakery')*9);r.flour-=fl;let bread=fl*2;r.bread+=bread;
 let milk=c('dairy')*9;r.milk+=milk;let milkToCheese=Math.min(r.milk,c('cheese')*4);r.milk-=milkToCheese;r.cheese+=milkToCheese;
 r.rawmeat+=c('hunt')*7;let meat=Math.min(r.rawmeat,c('butcher')*8);r.rawmeat-=meat;r.meat+=meat;
-let ir=Math.min(r.iron,c('smith')*2);r.iron-=ir;r.weapons+=ir;let wood=Math.min(r.wood,c('fletcher')*3);r.wood-=wood;r.bows+=wood;
+let ir=Math.min(Math.max(0,r.iron-80),c('smith')*2);r.iron-=ir;r.weapons+=ir;let wood=Math.min(Math.max(0,r.wood-120),c('fletcher')*3);r.wood-=wood;r.bows+=wood;
 r.gold+=c('market')*18+c('house')*p.tax+7;
 let used=foodDemand(f)*p.ration;p.production={bread,milk:milk-milkToCheese,meat,cheese:milkToCheese};p.foodMade=bread+milk+meat;p.foodUsed=used;let reserve=Math.max(120,used*20);
 if(c('market')&&foodStock(f)<reserve&&r.gold>=35)marketFood(f,Math.min(80,Math.ceil(reserve-foodStock(f))),false,FOODS[Math.floor(t)%4]);
@@ -102,44 +106,60 @@ if(p.debt>0&&r.gold>25){let repayment=Math.min(p.debt,r.gold-25,12);r.gold-=repa
 for(let k in r)r[k]=Math.min(99999,Math.max(0,r[k]));}
 function foodBuild(f){let p=factions[f],r=p.r,d=foodDemand(f);for(let [k,n] of [['market',2],['farm',3],['mill',2],['bakery',2],['dairy',2],['hunt',2],['butcher',2],['cheese',1]])if(count(f,k)<n)return k;if(foodCapacity(f)<d*2&&count(f,'dairy')<6)return 'dairy';if(r.bread<80&&count(f,'bakery')<8)return 'bakery';return null}
 function nearestEnemy(f,x,y,onlyKeep=false){let best=null,dd=Infinity;for(let b of buildings){if(b.f===f||b.hp<=0||(onlyKeep&&b.type!=='keep'))continue;let d=Math.hypot(b.x+b.s/2-x,b.y+b.s/2-y);if(d<dd){dd=d;best=b}}return best}
-function nearestUnit(f,x,y){let best=null,dd=Infinity;for(let u of units){if(u.f===f||u.hp<=0)continue;let d=Math.hypot(u.x-x,u.y-y);if(d<dd){dd=d;best=u}}return best}
+function nearestUnit(f,x,y){let best=null,dd=Infinity;for(let u of units){if(u.f===f||u.hp<=0)continue;let d=(u.x-x)**2+(u.y-y)**2;if(d<dd){dd=d;best=u}}return best}
 function orderAttack(list){for(let u of list){let enemy=nearestUnit(u.f,u.x,u.y)||nearestEnemy(u.f,u.x,u.y,true);if(enemy)u.order={...getCenter(enemy),attack:true}}}
 function defend(list){for(let u of list){let [x,y]=bases[0],ang=u.seed+u.id*.7,radius=5.5+(u.id%4)*.65;u.order={x:x+1.5+Math.cos(ang)*radius,y:y+1.5+Math.sin(ang)*radius,attack:false}}}
 function buildGoal(k,n){if(count(0,k)<n){if(constructAI(0,k)){say('Constructed '+B[k].name+'.',false);return true}}return false}
 function missingBuild(goals){for(let [k,n] of goals)if(count(0,k)<n&&buildGoal(k,n))return true;return false}
-function ringBuild(){for(let r of ring){if(!occupied(r.x,r.y)&&affordable(0,B[r.type].cost)){addBuilding(0,r.type,r.x,r.y);return true}}return false}
+function ringBuild(){for(let r of ring){if(!occupied(r.x,r.y)&&affordable(0,B[r.type].cost)&&!units.some(u=>u.f===1&&u.hp>0&&Math.hypot(u.x-r.x-.5,u.y-r.y-.5)<1.3)){addBuilding(0,r.type,r.x,r.y);return true}}return false}
 function repair(){let r=factions[0].r;for(let b of buildings){if(b.f!==0||b.hp<=0||b.hp>=b.max||r.stone<1)continue;let heal=Math.min(b.max-b.hp,b.type==='keep'?160:45,r.stone*5);b.hp+=heal;r.stone-=heal/5}}
 function strategize(){if(!auto||!factions[0].alive)return;let p=factions[0],r=p.r,a=army(0),ch=CHAPTERS[chapter];
-if(chapter<BUILD_LEVELS){
- if(count(0,'barracks')<1)buildGoal('barracks',1);
- else if(chapter===7&&ringBuild()){}
- else if(!missingBuild(ch.goals)){if(chapter>=3){let food=foodBuild(0);if(food)buildGoal(food,count(0,food)+1)}}
-}else{
- let food=foodBuild(0);
- if(count(0,'barracks')<3)buildGoal('barracks',3);else if(cap(0)<ch.army+35)buildGoal('house',Math.ceil((ch.army+35-90)/40));else if(count(0,'market')<3)buildGoal('market',3);else if(count(0,'outpost')<4&&buildGoal('outpost',4)){}else if(food&&count(0,food)<8)buildGoal(food,count(0,food)+1);
- else if(!missingBuild([['outpost',4],['house',Math.ceil((ch.army+35-90)/40)],['market',12],['barracks',5],['smith',7],['fletcher',8],['quarry',7],['mine',7],['workshop',2],['tower',22]]))ringBuild();
-}
-repair();
-if(chapter>=7&&garrisonRoom().length){if(r.bread<8&&r.gold>20)marketFood(0,20,!count(0,'market'));recruitGarrison(8)}
-// Recruit throughout every chapter, paying for food, weapons and gold.
-let need=ch.army+(chapter>=BUILD_LEVELS?15:0),slots=Math.min(need-a.length,cap(0)-a.length);
-if(slots>0&&count(0,'barracks')&&foodStock(0)>70){
- let batches=Math.min(5,count(0,'barracks')),types=chapter<2?['spear','archer']:['archer','sword','archer','spear','knight','archer','catapult'];
- for(let j=0;j<batches&&slots>0;j++){
-  const n=Math.min(slots,chapter>=BUILD_LEVELS?12:5),type=types[(Math.floor(t)+j)%types.length];
-  if(r.bread<n&&r.gold>20)marketFood(0,n+10,!count(0,'market'));
-  for(let k of [type,'archer','spear']){if((k==='catapult'&&!count(0,'workshop')))continue;if(spawn(0,k,n)){slots-=n;if(Math.floor(t)%5===0&&j===0)say('Recruited '+n+' '+U[k].name.toLowerCase()+'.',false);break}}
+let war=chapter>=BUILD_LEVELS,builds=war?4:chapter>=9?3:1;
+for(let i=0;i<builds;i++){
+ if(count(0,'barracks')<1&&buildGoal('barracks',1))continue;
+ if(!war){
+  if(chapter===7&&ringBuild())continue;
+  if(missingBuild(ch.goals))continue;
+  if(chapter>=3){let food=foodBuild(0);if(food&&buildGoal(food,count(0,food)+1))continue}
+  if(chapter>=4&&a.length>=cap(0)-30&&r.gold>400&&cap(0)<MAX_MOBILE&&buildGoal('house',count(0,'house')+1))continue;
+ }else{
+  // Replace lost production, housing, walls, gates and outposts while battle continues.
+  if(count(0,'barracks')<5&&buildGoal('barracks',5))continue;
+  if(count(0,'market')<5&&buildGoal('market',5))continue;
+  if(count(0,'outpost')<4&&buildGoal('outpost',4))continue;
+  if(chapter>=BUILD_LEVELS&&ringBuild())continue;
+  if(missingBuild([['house',26],['market',16],['barracks',10],['workshop',3],['farm',8],['mill',6],['bakery',7],['dairy',6],['hunt',3],['butcher',3],['cheese',2],['lumber',10],['quarry',8],['mine',8],['smith',10],['fletcher',10],['tower',22]]))continue;
+  if(missingBuild(Object.entries(builtPeak).filter(([k])=>!['keep','wall','gate','outpost'].includes(k))))continue;
+  let food=foodBuild(0);if(food&&buildGoal(food,count(0,food)+1))continue;
+  if(a.length>=cap(0)-30&&cap(0)<MAX_MOBILE&&buildGoal('house',count(0,'house')+1))continue;
  }
 }
-if(t-lastDefense>3){lastDefense=t;let enemies=army(1);if(chapter>=BUILD_LEVELS&&enemies.length){for(let u of a){let e=nearestUnit(0,u.x,u.y);if(e)u.order={x:e.x,y:e.y,attack:true}}}else defend(a)}
+repair();
+let stockGold=(ch.stock||[]).find(([k])=>k==='gold')?.[1]||0;
+let reserveGold=war?400:Math.max(170,stockGold+100);
+if(chapter>=7&&garrisonRoom().length&&r.gold>reserveGold+100){if(r.bread<8&&r.gold>20)marketFood(0,20,!count(0,'market'));recruitGarrison(war?16:8)}
+// Minimum army objectives only: recruit continuously until housing or device-safe live army capacity is full.
+let slots=cap(0)-a.length;
+if(slots>0&&count(0,'barracks')&&foodStock(0)>70&&r.gold>reserveGold){
+ let batches=count(0,'barracks'),types=chapter<2?['spear','archer']:['archer','sword','archer','spear','knight','archer','catapult'];
+ for(let j=0;j<batches&&slots>0;j++){
+  const size=Math.min(slots,war?20:chapter>=9?12:5),type=types[(Math.floor(t)+j)%types.length];
+  if(r.bread<size&&r.gold>reserveGold+20)marketFood(0,size+10,!count(0,'market'));
+  for(let k of [type,'archer','spear']){if(k==='catapult'&&!count(0,'workshop'))continue;
+   let n=Math.min(size,Math.floor((r.gold-reserveGold)/U[k].cost.gold));
+   for(let [resource,cost] of Object.entries(U[k].cost))n=Math.min(n,Math.floor(r[resource]/cost));
+   if(n>0&&spawn(0,k,n)){slots-=n;if(Math.floor(t)%5===0&&j===0)say('Recruited '+n+' '+U[k].name.toLowerCase()+'.',false);break}}
+ }
 }
-function progressGoals(){let ch=CHAPTERS[chapter],r=factions[0].r;if(chapter>=BUILD_LEVELS)return [['Active fronts',ch.fronts,ch.fronts],['Waves launched',waves,ch.waveCount],['Army target',army(0).length,ch.army]];let goals=(ch.goals||[]).map(([k,n])=>[B[k].name,count(0,k),n]);for(let [k,n] of ch.stock||[])goals.push([k[0].toUpperCase()+k.slice(1),Math.floor(k==='food'?foodStock(0):r[k]),n]);if(chapter===7)goals.push(['Rampart archers',garrisonTotal(),60]);if(chapter===8)goals.push(['Outpost archers',garrisonTotal('outpost'),16]);if(chapter===9)goals.push(['Outpost archers',garrisonTotal('outpost'),32]);if(ch.army)goals.push(['Soldiers',army(0).length,ch.army]);return goals}
+if(t-lastDefense>3){lastDefense=t;let enemies=army(1);if(war&&enemies.length){for(let u of a){let e=nearestUnit(0,u.x,u.y);if(e)u.order={x:e.x,y:e.y,attack:true}}}else defend(a)}
+}
+function progressGoals(){let ch=CHAPTERS[chapter],r=factions[0].r;if(chapter>=BUILD_LEVELS)return [['Active fronts',ch.fronts,ch.fronts],['Waves launched',waves,ch.waveCount],['Army readiness',army(0).length,ch.army]];let goals=(ch.goals||[]).map(([k,n])=>[B[k].name,count(0,k),n]);for(let [k,n] of ch.stock||[])goals.push([k[0].toUpperCase()+k.slice(1),Math.floor(k==='food'?foodStock(0):r[k]),n]);if(chapter===7)goals.push(['Rampart archers',garrisonTotal(),60]);if(chapter===8)goals.push(['Outpost archers',garrisonTotal('outpost'),16]);if(chapter===9)goals.push(['Outpost archers',garrisonTotal('outpost'),32]);if(ch.army)goals.push(['Soldiers',army(0).length,ch.army]);return goals}
 function advanceChapter(){completed.push({level:chapter+1,time:t});if(chapter===CHAPTERS.length-1){campaignWon=true;ended=true;speed=0;showEnd();return}chapter++;chapterAt=t;waves=0;nextWave=t+5;let p=CHAPTERS[chapter];let r=factions[0].r;r.gold+=chapter<BUILD_LEVELS?100:180;r.wood+=80;r.stone+=60;say('Level '+(chapter+1)+': '+p.name+' — '+p.story);}
 function spawnWave(){let p=CHAPTERS[chapter];waves++;let n=p.force+(waves-1)*p.growth;for(let f=0;f<p.fronts;f++){let flag=fronts[f];for(let i=0;i<n;i++){let type=i%19===0&&chapter>=BUILD_LEVELS+1?'catapult':i%15===0&&chapter>=BUILD_LEVELS+2?'ram':i%7===0?'knight':i%3===0?'archer':i%2===0?'spear':'sword',d=U[type],x=clamp(flag.x+(random()-.5)*4,1,N-1),y=clamp(flag.y+(random()-.5)*4,1,M-1);units.push({id:++uid,f:1,type,x,y,hp:d.hp,max:d.hp,cool:random(),order:{x:bases[0][0]+1.5,y:bases[0][1]+1.5,attack:true},seed:random()*6.28,ang:0,stuck:0,front:f})}}nextWave=t+p.interval;say('Wave '+waves+' · '+(n*p.fronts)+' invaders from '+p.fronts+' front'+(p.fronts===1?'':'s')+'!')}
 function campaignTick(){if(!factions[0].alive){ended=true;speed=0;showEnd();return}let p=CHAPTERS[chapter];if(chapter<BUILD_LEVELS){if(t-chapterAt>=p.time&&progressGoals().every(g=>g[1]>=g[2]))advanceChapter()}else{if(waves<p.waveCount&&t>=nextWave&&(waves>0||army(0).length>=p.army*.95||t-chapterAt>=75)&&army(1).length+(p.force+waves*p.growth)*p.fronts<=1250)spawnWave();if(waves===p.waveCount&&army(1).length===0&&t-chapterAt>15)advanceChapter()}}
 function getCenter(b){return {x:b.x+(b.s||0)/2,y:b.y+(b.s||0)/2}}
 function damage(target,amount,attacker){if(target.hp<=0)return;target.hp-=amount*(attacker===0?2.1:target.type==='keep'?.5:1);if(target.hp<=0){target.hp=0;debris.push({...getCenter(target),ttl:2.2,f:target.f});if(attacker!==undefined)factions[attacker].kills++;if(target.type==='keep'){factions[target.f].alive=false;say(names[target.f]+' has fallen!');for(let u of units)if(u.f===target.f)u.hp=0;for(let b of buildings)if(b.f===target.f)b.hp=0}else if(target.s&&target.type!=='wall')say(names[target.f]+' lost a '+B[target.type].name.toLowerCase()+'.',false)}}
-function obstacle(x,y,u){if(x<.1||y<.1||x>N-.1||y>M-.1||water(x,y))return true;return buildings.find(b=>b.hp>0&&x>b.x+.12&&x<b.x+b.s-.12&&y>b.y+.12&&y<b.y+b.s-.12&&!(b.type==='gate'&&b.f===u.f))}
+function obstacle(x,y,u){if(x<.1||y<.1||x>N-.1||y>M-.1||water(x,y))return true;let b=tileBuildings[Math.floor(y)*N+Math.floor(x)];return b&&b.hp>0&&x>b.x+.12&&x<b.x+b.s-.12&&y>b.y+.12&&y<b.y+b.s-.12&&!(b.type==='gate'&&b.f===u.f)?b:false}
 function move(u,x,y,dt){const d=U[u.type],dx=x-u.x,dy=y-u.y,l=Math.hypot(dx,dy);if(l<.15)return;let a=Math.atan2(dy,dx);u.ang=a;let step=Math.min(l,d.speed*dt);for(let offset of [0,.5,-.5,1,-1,1.6,-1.6,2.2,-2.2]){let xx=u.x+Math.cos(a+offset)*step,yy=u.y+Math.sin(a+offset)*step;const o=obstacle(xx,yy,u);if(!o){u.x=xx;u.y=yy;return}if(o!==true&&o.f!==u.f&&u.cool<=0){damage(o,d.dmg*(u.type==='ram'?1.5:1),u.f);u.cool=d.rate;return}}}
 function shoot(u,target){let d=U[u.type],c=getCenter(target);if(d.range>2){shots.push({x:u.x,y:u.y,tx:c.x,ty:c.y,age:0,duration:u.type==='catapult'?.55:.24,target,damage:d.dmg*(target.s&&u.type==='catapult'?2.5:1),f:u.f,rock:u.type==='catapult'})}else damage(target,d.dmg*(target.s&&u.type==='ram'?2:1),u.f);u.cool=d.rate}
 function sim(dt){if(ended)return;t+=dt;if(t>=nextEcon){nextEcon+=1;eco()}if(t>=nextAI){nextAI+=1;strategize()}
@@ -229,7 +249,7 @@ $('defend').onclick=()=>{if(!ended){defend(selection.length?selection:army(0));s
 $('zoomin').onclick=()=>zoom=clamp(zoom*1.23,.5,5);$('zoomout').onclick=()=>zoom=clamp(zoom/1.23,.5,5);$('home').onclick=()=>{zoom=1.9;panX=panY=0};$('overview').onclick=()=>{zoom=1;panX=panY=0};$('details').onclick=()=>{let open=document.body.classList.toggle('showDetails');$('details').textContent=open?'Hide details':'Details';fit()};
 
 window.addEventListener('keydown',e=>{if(e.key==='Escape'){placement=null;selection=[];selectedB=null;renderUI()}if(e.code==='Space'&&!ended){e.preventDefault();speed=speed?0:1;updateButtons()}if(e.key==='a'&&!ended)$('all').click()});
-function showHelp(){let prev=speed;speed=0;updateButtons();$('dialog').innerHTML='<h1>Siege of the Four Horizons</h1><p>Build the central Verdant Citadel through ten peaceful chapters while recruiting soldiers from Level 1. Then defend it through ten increasingly intense sieges, with enemies arriving at corner banners. Your kingdom and supplies carry forward.</p><p><b>Build</b> structures on open land, <b>Recruit</b> groups of five soldiers, and manage supplies in Economy. Wheat and dairy farms have automatic placement. Milk, cheese, meat and bread keep inhabitants fed. Weaponsmiths forge blades and bow workshops produce bows. Markets import bread as needed; emergency caravans extend credit if gold is insufficient. Walls, towers and four automatically placed frontier outposts have dedicated archer garrisons. Outposts are rebuilt when the area is safe. Station archers via Recruit or let autoplay fill them.</p><p>Click soldiers or drag a selection box; click terrain to move, or use Attack nearest. Zoom with the buttons or mouse wheel. Shift-drag pans. Use Map for a full battlefield overview. Autoplay manages your entire kingdom.</p><button class="primary" id="resume">Return to battle</button>';$('overlay').hidden=false;$('resume').onclick=()=>{$('overlay').hidden=true;speed=prev;updateButtons()}}
+function showHelp(){let prev=speed;speed=0;updateButtons();$('dialog').innerHTML='<h1>Siege of the Four Horizons</h1><p>Build the central Verdant Citadel through twelve peaceful chapters while recruiting soldiers from Level 1. Then defend it through twelve increasingly intense sieges, with enemies arriving at corner banners. Your kingdom and supplies carry forward.</p><p><b>Build</b> structures on open land, <b>Recruit</b> groups of five soldiers, and manage supplies in Economy. Wheat and dairy farms have automatic placement. Milk, cheese, meat and bread keep inhabitants fed. Weaponsmiths forge blades and bow workshops produce bows. Markets import bread as needed; emergency caravans extend credit if gold is insufficient. Walls, towers and four automatically placed frontier outposts have dedicated archer garrisons. Outposts are rebuilt when the area is safe. Station archers via Recruit or let autoplay fill them.</p><p>Click soldiers or drag a selection box; click terrain to move, or use Attack nearest. Zoom with the buttons or mouse wheel. Shift-drag pans. Use Map for a full battlefield overview. Autoplay rebuilds fallen structures and recruits repeatedly while gold, food, equipment and housing permit. The mobile army has a device performance limit of 1,100 soldiers.</p><button class="primary" id="resume">Return to battle</button>';$('overlay').hidden=false;$('resume').onclick=()=>{$('overlay').hidden=true;speed=prev;updateButtons()}}
 $('help').onclick=showHelp;$('restart').onclick=()=>{let prev=speed;speed=0;$('dialog').innerHTML='<h1>Restart the campaign?</h1><p>Your kingdom and story progress will be reset to Level 1.</p><button class="primary" id="newyes">New battle</button><button id="newno">Cancel</button>';$('overlay').hidden=false;$('newyes').onclick=init;$('newno').onclick=()=>{$('overlay').hidden=true;speed=prev;updateButtons()}}
 function showEnd(){updateButtons();$('overlay').hidden=false;$('dialog').innerHTML='<h1>'+(campaignWon?'Campaign victorious':'Your citadel has fallen')+'</h1><p>'+completed.length+' / '+CHAPTERS.length+' levels completed · Battle duration '+clock(t)+' · '+factions[0].kills+' enemies and structures defeated.</p><button class="primary" id="newyes">Play again</button><button id="newno">View battlefield</button>';$('newyes').onclick=init;$('newno').onclick=()=>$('overlay').hidden=true}
 function tick(now){let dt=Math.min(.08,(now-last)/1000||0);last=now;if(speed&&!ended){acc+=dt*speed;let max=0;while(acc>=.08&&max++<15){sim(.08);acc-=.08}}draw();if(now>nextUI){nextUI=now+550;renderUI()}requestAnimationFrame(tick)}
